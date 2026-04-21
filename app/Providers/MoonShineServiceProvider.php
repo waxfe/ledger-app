@@ -10,6 +10,10 @@ use MoonShine\Laravel\DependencyInjection\MoonShine;
 use MoonShine\Laravel\DependencyInjection\MoonShineConfigurator;
 use App\MoonShine\Resources\MoonShineUser\MoonShineUserResource;
 use App\MoonShine\Resources\MoonShineUserRole\MoonShineUserRoleResource;
+use App\MoonShine\Resources\Account\AccountResource;
+use MoonShine\Menu\MenuItem;
+use MoonShine\Menu\MenuGroup;
+use MoonShine\MenuManager\MenuItem as MenuManagerMenuItem;
 
 class MoonShineServiceProvider extends ServiceProvider
 {
@@ -22,6 +26,7 @@ class MoonShineServiceProvider extends ServiceProvider
             ->resources([
                 MoonShineUserResource::class,
                 MoonShineUserRoleResource::class,
+                AccountResource::class,
             ])
             ->pages([
                 ...$core->getConfig()->getPages(),
