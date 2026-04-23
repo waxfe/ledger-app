@@ -11,7 +11,7 @@ class Transaction extends Model
 
     protected $casts = ['date' => 'date',];
 
-    protected function journalEntries(): HasMany
+    public function journalEntries(): HasMany
     {
         return $this->hasMany(JournalEntry::class);
     }

@@ -14,6 +14,8 @@ use App\MoonShine\Resources\Account\AccountResource;
 use MoonShine\Menu\MenuItem;
 use MoonShine\Menu\MenuGroup;
 use MoonShine\MenuManager\MenuItem as MenuManagerMenuItem;
+use App\MoonShine\Resources\Transaction\TransactionResource;
+use App\MoonShine\Resources\JournalEntry\JournalEntryResource;
 
 class MoonShineServiceProvider extends ServiceProvider
 {
@@ -27,6 +29,8 @@ class MoonShineServiceProvider extends ServiceProvider
                 MoonShineUserResource::class,
                 MoonShineUserRoleResource::class,
                 AccountResource::class,
+                TransactionResource::class,
+                JournalEntryResource::class,
             ])
             ->pages([
                 ...$core->getConfig()->getPages(),
