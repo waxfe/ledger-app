@@ -59,7 +59,6 @@ class TransactionResource extends ModelResource
                 ToastType::ERROR
             );
 
-            // Validation ошибка для постоянного отображения
             throw ValidationException::withMessages([
                 'date' => "❌ Баланс не сходится: дебет = {$debit}, кредит = {$credit}",
             ]);

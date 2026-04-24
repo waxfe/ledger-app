@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MoonShine\Layouts;
 
+use App\MoonShine\Pages\TrialBalancePage;
 use MoonShine\Laravel\Layouts\AppLayout;
 use MoonShine\ColorManager\Palettes\RetroPalette;
 use MoonShine\ColorManager\ColorManager;
@@ -13,6 +14,8 @@ use App\MoonShine\Resources\Account\AccountResource;
 use MoonShine\MenuManager\MenuItem;
 use App\MoonShine\Resources\Transaction\TransactionResource;
 use App\MoonShine\Resources\JournalEntry\JournalEntryResource;
+use App\MoonShine\Resources\TurnoverBalance\TurnoverBalanceResource;
+use App\MoonShine\Resources\TrialBalance\TrialBalanceResource;
 
 final class MoonShineLayout extends AppLayout
 {
@@ -31,10 +34,10 @@ final class MoonShineLayout extends AppLayout
     protected function menu(): array
     {
         return [
-            ...parent::menu(),
-            MenuItem::make(AccountResource::class, 'Accounts'),
-            MenuItem::make(TransactionResource::class, 'Transactions'),
-            MenuItem::make(JournalEntryResource::class, 'JournalEntries'),
+
+            MenuItem::make(AccountResource::class, 'Счета'),
+            MenuItem::make(TransactionResource::class, 'Транзакции'),
+            MenuItem::make(TrialBalancePage::class, 'Отчет'),
         ];
     }
 

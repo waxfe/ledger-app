@@ -11,6 +11,7 @@ use MoonShine\Contracts\UI\FieldContract;
 use MoonShine\Laravel\Pages\Crud\IndexPage;
 use MoonShine\Laravel\QueryTags\QueryTag;
 use MoonShine\Support\ListOf;
+use MoonShine\UI\Components\ActionButton;
 use MoonShine\UI\Components\Metrics\Wrapped\Metric;
 use MoonShine\UI\Components\Table\TableBuilder;
 use MoonShine\UI\Fields\Date;
@@ -115,7 +116,15 @@ class TransactionIndexPage extends IndexPage
      */
     protected function topLayer(): array
     {
-        return [...parent::topLayer()];
+        $queryParams = request()->query();
+        $exportUrl = route('moonshine.transactions.export.excel', $queryParams);
+
+        return [
+            ...parent::topLayer(),
+            ActionButton::make('📊 Экспорт в Excel', $exportUrl)
+                ->icon('document-arrow-down')
+                ->primary(),
+        ];
     }
 
     /**

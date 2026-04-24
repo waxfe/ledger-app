@@ -4,84 +4,151 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Account;
 use App\Models\Transaction;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Collection;
 
 class LedgerService
 {
     /**
-     * Создать транзакцию с проводками.
-     * $entries = [['account_id' => 1, 'type' => 'debit', 'amount' => 100.00], ...]
+     * Получить оборотно-сальдовую ведомость за период
+     * 
+     * @param string|null $dateFrom Дата начала периода (Y-m-d)
+     * @param string|null $dateTo Дата окончания периода (Y-m-d)
+     * @return Collection Коллекция строк отчёта
      */
-    public function createTransaction(array $data, array $entries): Transaction
+
+    public function getTrialBalance(?string $dateFrom = null, ?string $dateTo = null): \Illuminate\Support\Collection
     {
-        $this->validateEntries($entries);
+        $dateTo = $dateTo ? Carbon::parse($dateTo) : Carbon::now();
+        $dateFrom = $dateFrom ? Carbon::parse($dateFrom) : $dateTo->copy()->startOfMonth();
+        $balanceDate = $dateFrom->copy()->subDay();
 
-        return DB::transaction(function () use ($data, $entries) {
-            $transaction = Transaction::create($data);
+        $accounts = Account::where('is_active', true)
+            ->orderBy('code')
+            ->get();
 
-            foreach ($entries as $entry) {
-                $transaction->journalEntries()->create($entry);
-            }
+        foreach ($accounts as $account) {
+            $openingBalance = $this->getBalance($account->id, $balanceDate);
+            $turnovers = $this->getTurnovers($account->id, $dateFrom, $dateTo);
+            $closingBalance = $this->calculateClosingBalance($account->type, $openingBalance, $turnovers);
 
-            return $transaction;
-        });
+            // Заполняем виртуальные поля
+            $account->opening_debit = $openingBalance['debit'];
+            $account->opening_credit = $openingBalance['credit'];
+            $account->turnover_debit = $turnovers['debit'];
+            $account->turnover_credit = $turnovers['credit'];
+            $account->closing_debit = $closingBalance['debit'];
+            $account->closing_credit = $closingBalance['credit'];
+        }
+
+        // Добавляем итоговую строку
+        $total = $this->createTotalRow($accounts);
+        $accounts->push($total);
+
+        return $accounts;
     }
 
-    /**
-     * Обновить транзакцию с проводками (удаляем старые, создаём новые).
-     */
-    public function updateTransaction(Transaction $transaction, array $data, array $entries): Transaction
+    // Получить остаток по счету на определенную дату
+    private function getBalance(int $accountId, ?Carbon $date = null): array
     {
-        $this->validateEntries($entries);
+        $query = DB::table('journal_entries')
+            ->join('transactions', 'journal_entries.transaction_id', '=', 'transactions.id')
+            ->where('journal_entries.account_id', $accountId);
 
-        return DB::transaction(function () use ($transaction, $data, $entries) {
-            $transaction->update($data);
-            $transaction->journalEntries()->delete();
+        if ($date) {
+            $query->whereDate('transactions.date', '<=', $date);
+        }
 
-            foreach ($entries as $entry) {
-                $transaction->journalEntries()->create($entry);
-            }
+        $result = $query->select(
+            DB::raw("SUM(CASE WHEN journal_entries.type = 'debit' 
+                THEN journal_entries.amount ELSE 0 END) as total_debit"),
+            DB::raw("SUM(CASE WHEN journal_entries.type = 'credit' 
+                THEN journal_entries.amount ELSE 0 END) as total_credit")
+        )->first();
 
-            return $transaction;
-        });
+        return [
+            'debit' => round((float) ($result->total_debit ?? 0), 2),
+            'credit' => round((float) ($result->total_credit ?? 0), 2),
+        ];
     }
 
-    /**
-     * Проверить: минимум 2 проводки, есть дебет и кредит, суммы равны.
-     */
-    public function validateEntries(array $entries): void
+    // Получить обороты по счету за период
+    private function getTurnovers(int $accountId, Carbon $dateFrom, Carbon $dateTo): array
     {
-        if (count($entries) < 2) {
-            throw ValidationException::withMessages([
-                'journal_entries' => 'Транзакция должна содержать минимум 2 проводки.',
-            ]);
-        }
+        $result = DB::table('journal_entries')
+            ->join('transactions', 'journal_entries.transaction_id', '=', 'transactions.id')
+            ->where('journal_entries.account_id', $accountId)
+            ->whereDate('transactions.date', '>=', $dateFrom)
+            ->whereDate('transactions.date', '<=', $dateTo)
+            ->select(
+                DB::raw("SUM(CASE WHEN journal_entries.type = 'debit' 
+                    THEN journal_entries.amount ELSE 0 END) as total_debit"),
+                DB::raw("SUM(CASE WHEN journal_entries.type = 'credit' 
+                    THEN journal_entries.amount ELSE 0 END) as total_credit")
+            )->first();
 
-        $debit = 0;
-        $credit = 0;
+        return [
+            'debit' => round((float) ($result->total_debit ?? 0), 2),
+            'credit' => round((float) ($result->total_credit ?? 0), 2),
+        ];
+    }
 
-        foreach ($entries as $entry) {
-            $amount = (float) ($entry['amount'] ?? 0);
-            if (($entry['type'] ?? '') === 'debit') {
-                $debit += $amount;
-            } else {
-                $credit += $amount;
+    // Расчет конечного счета в зависимости от типа счета
+    private function calculateClosingBalance(string $accountType, array $openingBalance, array $turnovers): array
+    {
+        // Активные и расходные счета (дебетовые остатки)
+        $debitBalanceTypes = ['asset', 'expense'];
+
+        // Пассивные, капитальные и доходные счета (кредитовые остатки)
+        $creditBalanceTypes = ['liability', 'equity', 'revenue'];
+
+        if (in_array($accountType, $debitBalanceTypes)) {
+            $debit = $openingBalance['debit'] + $turnovers['debit'] - $turnovers['credit'];
+            $credit = 0;
+
+            // Остаток не может быть отрицательным
+            if ($debit < 0) {
+                $debit = 0;
             }
+        } elseif (in_array($accountType, $creditBalanceTypes)) {
+            $credit = $openingBalance['credit'] + $turnovers['credit'] - $turnovers['debit'];
+            $debit = 0;
+
+            // Остаток не может быть отрицательным
+            if ($credit < 0) {
+                $credit = 0;
+            }
+        } else {
+            $debit = 0;
+            $credit = 0;
         }
 
-        if ($debit === 0.0 || $credit === 0.0) {
-            throw ValidationException::withMessages([
-                'journal_entries' => 'Транзакция должна содержать хотя бы одну дебетовую и одну кредитовую проводку.',
-            ]);
-        }
+        return [
+            'debit' => round($debit, 2),
+            'credit' => round($credit, 2),
+        ];
+    }
 
-        // Сравниваем через целые числа (копейки) чтобы избежать float погрешности
-        if ((int) round($debit * 100) !== (int) round($credit * 100)) {
-            throw ValidationException::withMessages([
-                'journal_entries' => "Сумма дебета ({$debit}) не равна сумме кредита ({$credit}).",
-            ]);
-        }
+    // Получить итоговую строку счета
+    private function createTotalRow($accounts): Account
+    {
+        $total = new Account();
+        $total->code = '';
+        $total->name = 'ИТОГО';
+        $total->type = null;
+        $total->account_type_label = '';
+
+        $total->opening_debit = $accounts->sum('opening_debit');
+        $total->opening_credit = $accounts->sum('opening_credit');
+        $total->turnover_debit = $accounts->sum('turnover_debit');
+        $total->turnover_credit = $accounts->sum('turnover_credit');
+        $total->closing_debit = $accounts->sum('closing_debit');
+        $total->closing_credit = $accounts->sum('closing_credit');
+
+        return $total;
     }
 }

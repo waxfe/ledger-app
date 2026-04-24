@@ -4,18 +4,11 @@ declare(strict_types=1);
 
 namespace App\MoonShine\Resources\Account;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Models\Account;
 use App\MoonShine\Resources\Account\Pages\AccountIndexPage;
 use App\MoonShine\Resources\Account\Pages\AccountFormPage;
 use App\MoonShine\Resources\Account\Pages\AccountDetailPage;
 use MoonShine\Laravel\Resources\ModelResource;
-use MoonShine\UI\Components\Layout\Box;
-use MoonShine\UI\Fields\ID;
-use MoonShine\UI\Fields\Text;
-use MoonShine\UI\Fields\Select;
-use MoonShine\UI\Fields\Switcher;
-use MoonShine\Contracts\Core\PageContract;
 
 /**
  * @extends ModelResource<Account, AccountIndexPage, AccountFormPage, AccountDetailPage>
