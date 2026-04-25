@@ -45,12 +45,37 @@ class JournalEntryResource extends ModelResource
         return $this->validateBalance($item);
     }
 
+    protected function beforeDeleting(DataWrapperContract $item): DataWrapperContract
+    {
+        /** @var \App\Models\JournalEntry $entry */
+        $entry = $item->getOriginal();
+
+        $transaction = Transaction::find($entry->transaction_id);
+
+        if ($transaction?->is_posted) {
+            throw ValidationException::withMessages([
+                'amount' => 'Нельзя удалять проводки проведённой транзакции.',
+            ]);
+        }
+
+        return $item;
+    }
+
     private function validateBalance(DataWrapperContract $item): DataWrapperContract
     {
         $transactionId = request()->input('transaction_id');
 
-        if (!$transactionId) {
+        $transaction = Transaction::find($transactionId);
+
+        if (!$transaction) {
             return $item;
+        }
+
+        // Запрещаем изменение проводок проведённой транзакции
+        if ($transaction->is_posted) {
+            throw ValidationException::withMessages([
+                'amount' => 'Нельзя изменять проводки проведённой транзакции.',
+            ]);
         }
 
         // Просто разрешаем — баланс проверяется при сохранении транзакции

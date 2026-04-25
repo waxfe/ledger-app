@@ -41,6 +41,12 @@ class TransactionResource extends ModelResource
         /** @var \App\Models\Transaction $transaction */
         $transaction = $item->getOriginal();
 
+        if ($transaction->isPosted()) {
+            throw ValidationException::withMessages([
+                'date' => 'Проведённую транзакцию нельзя изменить.',
+            ]);
+        }
+
         $entries = $transaction->journalEntries()->get();
         $debit = (float) $entries->where('type', 'debit')->sum('amount');
         $credit = (float) $entries->where('type', 'credit')->sum('amount');
@@ -61,6 +67,20 @@ class TransactionResource extends ModelResource
 
             throw ValidationException::withMessages([
                 'date' => "❌ Баланс не сходится: дебет = {$debit}, кредит = {$credit}",
+            ]);
+        }
+
+        return $item;
+    }
+
+    protected function beforeDeleting(DataWrapperContract $item): DataWrapperContract
+    {
+        /** @var Transaction $transaction */
+        $transaction = $item->getOriginal();
+
+        if ($transaction->isPosted()) {
+            throw ValidationException::withMessages([
+                'id' => 'Проведённую транзакцию нельзя удалить.',
             ]);
         }
 

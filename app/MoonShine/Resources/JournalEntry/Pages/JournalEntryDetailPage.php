@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MoonShine\Resources\JournalEntry\Pages;
 
 use App\MoonShine\Resources\JournalEntry\JournalEntryResource;
+use MoonShine\Contracts\UI\ActionButtonContract;
 use MoonShine\Contracts\UI\ComponentContract;
 use MoonShine\Contracts\UI\FieldContract;
 use MoonShine\Laravel\Pages\Crud\DetailPage;
@@ -39,6 +40,22 @@ class JournalEntryDetailPage extends DetailPage
 
             Number::make('Сумма', 'amount'),
         ];
+    }
+
+    protected function modifyEditButton(ActionButtonContract $button): ActionButtonContract
+    {
+        $entry = $this->getResource()->getItem();
+        return $button->canSee(
+            fn() => !($entry?->transaction?->is_posted ?? false)
+        );
+    }
+
+    protected function modifyDeleteButton(ActionButtonContract $button): ActionButtonContract
+    {
+        $entry = $this->getResource()->getItem();
+        return $button->canSee(
+            fn() => !($entry?->transaction?->is_posted ?? false)
+        );
     }
 
     protected function buttons(): ListOf

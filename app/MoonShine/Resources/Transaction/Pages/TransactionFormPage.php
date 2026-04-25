@@ -56,6 +56,63 @@ class TransactionFormPage extends FormPage
         ];
     }
 
+    protected function formButtons(): ListOf
+    {
+        $buttons = parent::formButtons();
+
+        $item = $this->getResource()->getItem();
+
+        if ($item && $item->exists && !$item->is_posted) {
+            $buttons->add(
+                ActionButton::make('✓ Провести')
+                    ->method('postTransaction', params: ['id' => $item->getKey()])
+                    ->async()
+                    ->success()
+            );
+        }
+
+        // Если проведена — кнопку вообще не показываем,
+        // пользователь и так не может попасть на форму редактирования
+
+        return $buttons;
+    }
+
+    #[AsyncMethod]
+    public function postTransaction(): void
+    {
+        $id = request()->input('id');
+        $transaction = Transaction::find($id);
+
+        if (!$transaction) {
+            toast('Транзакция не найдена', ToastType::ERROR);
+            return;
+        }
+
+        if ($transaction->is_posted) {
+            toast('Транзакция уже проведена', ToastType::WARNING);
+            return;
+        }
+
+        $entries = $transaction->journalEntries()->get();
+        $debit = (float) $entries->where('type', 'debit')->sum('amount');
+        $credit = (float) $entries->where('type', 'credit')->sum('amount');
+        $count = $entries->count();
+
+        if ($count < 2) {
+            toast("Нужно минимум 2 проводки (сейчас: {$count})", ToastType::ERROR);
+            return;
+        }
+
+        if ((int) round($debit * 100) !== (int) round($credit * 100)) {
+            toast("Баланс не сходится: дебет {$debit} ≠ кредит {$credit}", ToastType::ERROR);
+            return;
+        }
+
+        $transaction->update(['is_posted' => true]);
+
+        toast('✓ Транзакция проведена и заблокирована от изменений', ToastType::SUCCESS);
+    }
+
     protected function buttons(): ListOf
     {
         return parent::buttons();

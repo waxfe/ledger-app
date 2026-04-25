@@ -6,6 +6,7 @@ namespace App\MoonShine\Resources\Transaction\Pages;
 
 use App\MoonShine\Resources\JournalEntry\JournalEntryResource;
 use App\MoonShine\Resources\Transaction\TransactionResource;
+use MoonShine\Contracts\UI\ActionButtonContract;
 use MoonShine\Contracts\UI\ComponentContract;
 use MoonShine\Contracts\UI\FieldContract;
 use MoonShine\Laravel\Fields\Relationships\HasMany;
@@ -27,6 +28,9 @@ class TransactionDetailPage extends DetailPage
      */
     protected function fields(): iterable
     {
+        $transaction = $this->getResource()->getItem();
+        $isPosted = $transaction?->is_posted ?? false;
+
         return [
             ID::make(),
 
@@ -36,8 +40,34 @@ class TransactionDetailPage extends DetailPage
             Text::make('Описание', 'description'),
 
             // Просмотр проводок внутри транзакции
-            HasMany::make('Проводки', 'journalEntries', resource: JournalEntryResource::class),
+            HasMany::make('Проводки', 'journalEntries', resource: JournalEntryResource::class)
+                ->modifyItemButtons(
+                    function ($detail, $edit, $delete, $massDelete) use ($isPosted) {
+                        if ($isPosted) {
+                            return [$detail];
+                        }
+                        return [$detail, $edit, $delete, $massDelete];
+                    }
+                ),
         ];
+    }
+
+    protected function modifyEditButton(ActionButtonContract $button): ActionButtonContract
+    {
+        $item = $this->getResource()->getItem();
+
+        return $button->canSee(
+            fn() => !($item?->is_posted ?? false)
+        );
+    }
+
+    protected function modifyDeleteButton(ActionButtonContract $button): ActionButtonContract
+    {
+        $item = $this->getResource()->getItem();
+
+        return $button->canSee(
+            fn() => !($item?->is_posted ?? false)
+        );
     }
 
     protected function buttons(): ListOf

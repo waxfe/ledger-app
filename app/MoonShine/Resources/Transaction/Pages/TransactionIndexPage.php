@@ -6,6 +6,7 @@ namespace App\MoonShine\Resources\Transaction\Pages;
 
 use App\Models\Account;
 use App\MoonShine\Resources\Transaction\TransactionResource;
+use MoonShine\Contracts\UI\ActionButtonContract;
 use MoonShine\Contracts\UI\ComponentContract;
 use MoonShine\Contracts\UI\FieldContract;
 use MoonShine\Laravel\Pages\Crud\IndexPage;
@@ -17,6 +18,7 @@ use MoonShine\UI\Components\Table\TableBuilder;
 use MoonShine\UI\Fields\Date;
 use MoonShine\UI\Fields\ID;
 use MoonShine\UI\Fields\Select;
+use MoonShine\UI\Fields\Switcher;
 use MoonShine\UI\Fields\Text;
 use Throwable;
 
@@ -40,6 +42,9 @@ class TransactionIndexPage extends IndexPage
                 ->sortable(),
 
             Text::make('Описание', 'description'),
+
+            Switcher::make('Проведена', 'is_posted')
+                ->disabled(),
         ];
     }
 
@@ -82,6 +87,25 @@ class TransactionIndexPage extends IndexPage
                     }
                 }),
         ];
+    }
+
+    protected function modifyDetailButton(ActionButtonContract $button): ActionButtonContract
+    {
+        return $button;
+    }
+
+    protected function modifyEditButton(ActionButtonContract $button): ActionButtonContract
+    {
+        return $button->canSee(
+            fn(mixed $item, mixed $data) => !($data?->getOriginal()->is_posted ?? false)
+        );
+    }
+
+    protected function modifyDeleteButton(ActionButtonContract $button): ActionButtonContract
+    {
+        return $button->canSee(
+            fn(mixed $item, mixed $data) => !($data?->getOriginal()->is_posted ?? false)
+        );
     }
 
     protected function buttons(): ListOf
