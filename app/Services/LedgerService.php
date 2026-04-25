@@ -76,6 +76,11 @@ class LedgerService
         ];
     }
 
+    public function getAccountBalance(int $accountId, ?Carbon $date = null): array
+    {
+        return $this->getBalance($accountId, $date);
+    }
+
     // Получить обороты по счету за период
     private function getTurnovers(int $accountId, Carbon $dateFrom, Carbon $dateTo): array
     {
