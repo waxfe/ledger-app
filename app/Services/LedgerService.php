@@ -21,6 +21,48 @@ class LedgerService
      * @return Collection Коллекция строк отчёта
      */
 
+    public function createTransaction(array $data, array $entries): Transaction
+    {
+        $this->validateEntries($entries);
+
+        return DB::transaction(function () use ($data, $entries) {
+            $transaction = Transaction::create($data);
+
+            foreach ($entries as $entry) {
+                $transaction->journalEntries()->create($entry);
+            }
+
+            return $transaction->load('journalEntries');
+        });
+    }
+
+    public function validateEntries(array $entries): void
+    {
+        $debit = 0;
+        $credit = 0;
+
+        foreach ($entries as $entry) {
+            $amount = (float) ($entry['amount'] ?? 0);
+            if (($entry['type'] ?? '') === 'debit') {
+                $debit += $amount;
+            } else {
+                $credit += $amount;
+            }
+        }
+
+        if ($debit === 0.0 || $credit === 0.0) {
+            throw ValidationException::withMessages([
+                'entries' => 'Транзакция должна содержать хотя бы одну дебетовую и одну кредитовую проводку.',
+            ]);
+        }
+
+        if ((int) round($debit * 100) !== (int) round($credit * 100)) {
+            throw ValidationException::withMessages([
+                'entries' => "Сумма дебета ({$debit}) не равна сумме кредита ({$credit})."
+            ]);
+        }
+    }
+
     public function getTrialBalance(?string $dateFrom = null, ?string $dateTo = null): \Illuminate\Support\Collection
     {
         $dateTo = $dateTo ? Carbon::parse($dateTo) : Carbon::now();

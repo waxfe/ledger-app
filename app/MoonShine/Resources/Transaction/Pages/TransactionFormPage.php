@@ -71,9 +71,6 @@ class TransactionFormPage extends FormPage
             );
         }
 
-        // Если проведена — кнопку вообще не показываем,
-        // пользователь и так не может попасть на форму редактирования
-
         return $buttons;
     }
 
