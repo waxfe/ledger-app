@@ -8,6 +8,8 @@ use App\Models\Account;
 use App\MoonShine\Resources\Account\Pages\AccountIndexPage;
 use App\MoonShine\Resources\Account\Pages\AccountFormPage;
 use App\MoonShine\Resources\Account\Pages\AccountDetailPage;
+use Illuminate\Validation\ValidationException;
+use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
 use MoonShine\Laravel\Resources\ModelResource;
 
 /**
@@ -37,5 +39,22 @@ class AccountResource extends ModelResource
             AccountFormPage::class,
             AccountDetailPage::class,
         ];
+    }
+
+    protected function beforeDeleting(DataWrapperContract $item): DataWrapperContract
+    {
+        /** @var Account $account */
+        $account = $item->getOriginal();
+
+        // Проверяем, есть ли проводки у этого счета
+        $entriesCount = $account->journalEntries()->count();
+
+        if ($entriesCount > 0) {
+            throw ValidationException::withMessages([
+                'id' => "Невозможно удалить счет «{$account->name}», так как он используется в {$entriesCount} проводках. Сначала удалите или измените проводки, использующие этот счет.",
+            ]);
+        }
+
+        return $item;
     }
 }

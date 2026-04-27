@@ -28,7 +28,7 @@ class TrialBalancePage extends Page
 
     public function getTitle(): string
     {
-        return $this->title ?: 'TrialBalancePage';
+        return $this->title ?: 'Оборотно-сальдовая ведомость';
     }
 
     /**
